@@ -57,3 +57,7 @@ adb shell am instrument -w org.insbaixcamp.fitnessappb.test/androidx.test.runner
 La prova del selector de fotos crea una imatge temporal de prova i l’elimina al final. Aquesta prova requereix API 29 o superior i reconeix les etiquetes del selector en anglès, castellà o català.
 
 Resultats de les proves executades: [docs/VERIFICACIO.md](docs/VERIFICACIO.md).
+
+## Llistat infinit d’exercicis
+
+La pantalla d’entrenament incorpora paginació automàtica, imatges GIF i un recurs local per a imatges no disponibles. Vegeu [docs/SCROLL_INFINIT.md](docs/SCROLL_INFINIT.md) per al funcionament, les proves i la demostració en vídeo.
