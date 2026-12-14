@@ -1,0 +1,125 @@
+name: FitnessApp CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Proves unitàries
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Executar proves unitàries
+        run: ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest --stacktrace
+      - name: Publicar resultats de les proves
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: proves-unitaries
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          retention-days: 14
+
+  android-lint:
+    name: Android Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Analitzar el codi amb Android Lint
+        run: ./gradlew --no-daemon --no-configuration-cache :app:lintDebug --stacktrace
+      - name: Publicar informe d'errors i advertiments
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint
+          path: app/build/reports/lint-results-debug.*
+          retention-days: 14
+
+  integration-tests:
+    name: Proves d'integració
+    needs: [unit-tests, android-lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Habilitar acceleració KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Executar proves instrumentades en un emulador Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew --no-daemon --no-configuration-cache :app:connectedDebugAndroidTest --stacktrace
+      - name: Publicar resultats de les proves instrumentades
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: proves-integracio
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+          retention-days: 14
+
+  debug-apk:
+    name: Generar APK Debug
+    needs: integration-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Compilar l'APK Debug
+        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug --stacktrace
+      - name: Publicar APK descarregable
+        uses: actions/upload-artifact@v7
+        with:
+          name: FitnessAppJavier-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
