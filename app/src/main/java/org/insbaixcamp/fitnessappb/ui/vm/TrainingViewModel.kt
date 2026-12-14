@@ -6,31 +6,28 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import org.insbaixcamp.fitnessappb.data.Exercise
 import org.insbaixcamp.fitnessappb.data.ExerciseApiClient
+import org.insbaixcamp.fitnessappb.data.ExerciseDbApi
 import org.insbaixcamp.fitnessappb.data.ExerciseResponse
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 
-class TrainingViewModel : ViewModel() {
-    //El llistat de tots els exercicis agafats de la API
-    var exercisesTmp by mutableStateOf<List<Exercise>>(
-        emptyList()
-    )
-    //Llistat d'exercicis que es mostren
-    var exercises by mutableStateOf<List<Exercise>>(
-        emptyList()
-    )
+class TrainingViewModel(
+    private val api: ExerciseDbApi = ExerciseApiClient.service
+) : ViewModel() {
+    // Totes les pàgines carregades i el resultat del filtre actual.
+    var exercisesTmp by mutableStateOf<List<Exercise>>(emptyList())
         private set
-
+    var exercises by mutableStateOf<List<Exercise>>(emptyList())
+        private set
     var isLoading by mutableStateOf(false)
         private set
-
     var error by mutableStateOf<String?>(null)
         private set
-
     var hasNextPage by mutableStateOf(false)
         private set
 
+    private var searchQuery = ""
     private var nextCursor: String? = null
     private var currentCall: Call<ExerciseResponse>? = null
 
@@ -38,89 +35,59 @@ class TrainingViewModel : ViewModel() {
         loadExercises()
     }
 
-    //filtrar exercicis
     fun findExercises(query: String) {
-        val filteredExercises = exercisesTmp.filter { exercise ->
-            exercise.name.contains(query, ignoreCase = true)
-        }
-        exercises = filteredExercises
+        searchQuery = query
+        exercises = exercisesTmp.filter { it.name.contains(query, ignoreCase = true) }
     }
 
-    // Demana la primera pàgina
     fun loadExercises() {
+        if (isLoading) return
         nextCursor = null
         hasNextPage = false
         exercisesTmp = emptyList()
+        findExercises(searchQuery)
         requestExercises(null)
     }
 
-    // Demana la pàgina següent
     fun loadMore() {
         if (isLoading || !hasNextPage) return
+        requestExercises(nextCursor ?: return)
+    }
 
-        val cursor = nextCursor ?: return
-        requestExercises(cursor)
+    // Conservem el cursor i les pàgines anteriors si falla una petició.
+    fun retry() {
+        if (!isLoading) requestExercises(nextCursor)
     }
 
     private fun requestExercises(cursor: String?) {
-
         if (isLoading) return
-
         isLoading = true
         error = null
-
-        val call = ExerciseApiClient.service
-            .getExercises(after = cursor)
-
+        val call = api.getExercises(after = cursor)
         currentCall = call
-
         call.enqueue(object : Callback<ExerciseResponse> {
-
-            override fun onResponse(
-                call: Call<ExerciseResponse>,
-                response: Response<ExerciseResponse>
-            ) {
+            override fun onResponse(call: Call<ExerciseResponse>, response: Response<ExerciseResponse>) {
                 if (call !== currentCall) return
-
                 isLoading = false
                 currentCall = null
-
                 val body = response.body()
-
-                if (response.isSuccessful &&
-                    body?.success == true
-                ) {
-
-                    exercisesTmp = if (cursor == null) {
-                        body.data
-                    } else {
-                        exercisesTmp + body.data
-                    }
-
-                    nextCursor = body.meta.nextCursor
-
-                    hasNextPage =
-                        body.meta.hasNextPage &&
-                                nextCursor != null
-
+                if (response.isSuccessful && body?.success == true) {
+                    exercisesTmp = (if (cursor == null) body.data else exercisesTmp + body.data)
+                        .distinctBy { it.exerciseId }
+                    // Un cursor repetit no ha de provocar un bucle de peticions.
+                    nextCursor = body.meta.nextCursor?.takeIf { it.isNotBlank() && it != cursor }
+                    hasNextPage = body.meta.hasNextPage && nextCursor != null
+                    findExercises(searchQuery)
                 } else {
-                    error = "Error HTTP: ${response.code()}"
+                    error = "No s'han pogut carregar els exercicis. Torna-ho a provar."
                 }
-                exercises = exercisesTmp
             }
 
-            override fun onFailure(
-                call: Call<ExerciseResponse>,
-                t: Throwable
-            ) {
+            override fun onFailure(call: Call<ExerciseResponse>, t: Throwable) {
                 if (call !== currentCall) return
-
                 isLoading = false
                 currentCall = null
-
-                if (!call.isCanceled) {
-                    error = "Error de connexió: ${t.message}"
-                }
+                if (!call.isCanceled) error = "Error de connexió. Torna-ho a provar."
             }
         })
     }
