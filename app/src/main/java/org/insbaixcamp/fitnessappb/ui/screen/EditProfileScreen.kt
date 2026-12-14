@@ -1,7 +1,8 @@
 package org.insbaixcamp.fitnessappb.ui.screen
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -34,17 +34,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import org.insbaixcamp.fitnessappb.R
 import org.insbaixcamp.fitnessappb.ui.component.CalendariPicker
 import org.insbaixcamp.fitnessappb.ui.component.MenuDesplegable
+import org.insbaixcamp.fitnessappb.ui.component.FotoPerfil
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,6 +55,7 @@ fun EditProfileScreen(
     pesObjectiu: Double,
     alçada: Int,
     objectiu: String,
+    foto: String?,
     onSave: (
         nom: String,
         email: String,
@@ -65,10 +64,16 @@ fun EditProfileScreen(
         pes: Double,
         pesObjectiu: Double,
         alçada: Int,
-        objectiu: String
+        objectiu: String,
+        foto: String?
     ) -> Unit,
     onCancel: () -> Unit
 ) {
+    // La foto també és un esborrany: només es confirma amb Guardar canvis.
+    var fotoNova by remember { mutableStateOf(foto) }
+    val triarFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) fotoNova = uri.toString()
+    }
     var nomNou: String by remember { mutableStateOf(nom) }
     var emailNou: String by remember { mutableStateOf(email) }
     var dataNaixementNou: Long by remember { mutableStateOf(dataNaixement) }
@@ -99,17 +104,12 @@ fun EditProfileScreen(
         Row(Modifier
             .fillMaxWidth()
             .padding(16.dp)) {
-            Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(100.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black)
-            )
+            FotoPerfil(foto = fotoNova, modifier = Modifier.size(100.dp))
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
-                Button(onClick = {}) { Text("Canviar foto") }
-                Button(onClick = {}) { Text("Eliminar foto") }
+                Button(onClick = {
+                    triarFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text("Canviar foto") }
+                Button(onClick = { fotoNova = null }, enabled = fotoNova != null) { Text("Eliminar foto") }
             }
         }
         Text("Dades personals", modifier = Modifier.padding(8.dp))
@@ -200,7 +200,8 @@ fun EditProfileScreen(
                     pesValor!!,
                     pesObjectiuValor!!,
                     alçadaValor!!,
-                    objectiuNou
+                    objectiuNou,
+                    fotoNova
                 )
             },
             modifier = Modifier

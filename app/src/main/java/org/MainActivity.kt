@@ -55,6 +55,7 @@ sealed class BottomNavItem(val route: String, val title: String, val icon: Image
 fun FitnessApp() {
     val navController = rememberNavController()
 
+    var foto: String? by remember { mutableStateOf("android.resource://org.insbaixcamp.fitnessappb/${R.drawable.profile_laia}") }
     var nom: String by remember { mutableStateOf("Laia Soler") }
     var email: String by remember { mutableStateOf("laia.soler@example.com") }
     var dataNaixement: Long by remember { mutableStateOf(946684800000) }
@@ -113,8 +114,8 @@ fun FitnessApp() {
             composable(BottomNavItem.Profile.route) {
                 if (editant) {
                     EditProfileScreen(
-                        nom, email, dataNaixement, genere, pes, pesObjectiu, alçada, objectiu,
-                        onSave = { nomN, emailN, dataNaixementN, genereN, pesN, pesObjectiuN, alçadaN, objectiuN ->
+                        nom, email, dataNaixement, genere, pes, pesObjectiu, alçada, objectiu, foto,
+                        onSave = { nomN, emailN, dataNaixementN, genereN, pesN, pesObjectiuN, alçadaN, objectiuN, fotoN ->
                             nom = nomN
                             email = emailN
                             dataNaixement = dataNaixementN
@@ -123,12 +124,13 @@ fun FitnessApp() {
                             pesObjectiu = pesObjectiuN
                             alçada = alçadaN
                             objectiu = objectiuN
+                            foto = fotoN
                             editant = false
                         },
                         onCancel = { editant = false }
                     )
                 } else {
-                    ProfileScreen(nom, email, dataNaixement, genere, pes, pesObjectiu, alçada, objectiu, onEditar = { editant = true })
+                    ProfileScreen(nom, email, dataNaixement, genere, pes, pesObjectiu, alçada, objectiu, foto, onEditar = { editant = true })
                 }
             }
         }
