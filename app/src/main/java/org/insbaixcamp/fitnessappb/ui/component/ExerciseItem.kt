@@ -13,10 +13,18 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import org.insbaixcamp.fitnessappb.R
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.insbaixcamp.fitnessappb.data.Exercise
@@ -34,12 +42,28 @@ fun ExerciseItem(exercise: Exercise) {
             verticalAlignment = Alignment.CenterVertically
         ) {
 
-            AsyncImage(
-                model = exercise.gifUrl,
-                contentDescription = exercise.name,
-                modifier = Modifier.size(96.dp),
-                contentScale = ContentScale.Fit
-            )
+            val imageUrl = exercise.gifUrl?.takeIf { it.isNotBlank() }
+            var imageStatus by remember(exercise.exerciseId, imageUrl) {
+                mutableStateOf(if (imageUrl == null) "Imatge no disponible" else "Carregant imatge")
+            }
+            val fallback = painterResource(R.drawable.exercise_placeholder)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(96.dp)) {
+                AsyncImage(
+                    model = imageUrl,
+                    placeholder = fallback,
+                    error = fallback,
+                    fallback = fallback,
+                    onLoading = { imageStatus = "Carregant imatge" },
+                    onSuccess = { imageStatus = "Imatge carregada" },
+                    onError = { imageStatus = "Imatge no disponible" },
+                    contentDescription = "Imatge de ${exercise.name}",
+                    modifier = Modifier.size(96.dp).semantics { stateDescription = imageStatus },
+                    contentScale = ContentScale.Fit
+                )
+                if (imageStatus == "Imatge no disponible") {
+                    Text("Imatge no disponible", style = MaterialTheme.typography.labelSmall)
+                }
+            }
 
             Spacer(Modifier.width(12.dp))
 

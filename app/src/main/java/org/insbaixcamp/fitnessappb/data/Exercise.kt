@@ -3,7 +3,7 @@ package org.insbaixcamp.fitnessappb.data
 data class Exercise(
     val exerciseId: String,
     val name: String,
-    val gifUrl: String,
+    val gifUrl: String?,
     val bodyParts: List<String>,
     val equipments: List<String>,
     val targetMuscles: List<String>,
