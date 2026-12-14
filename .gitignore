@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Fitxers locals de l’IDE i memòria cau de Kotlin
+.idea/
+.kotlin/
